@@ -1,9 +1,10 @@
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.http import Http404, HttpResponse
-from django.urls import reverse_lazy
-from django.views.generic import CreateView, ListView
-from AccountApp.models import Speciality
-
+from django.urls import reverse, reverse_lazy
+from django.views.generic import CreateView, DeleteView, ListView, UpdateView
+from AccountApp.forms import AppointmentForm
+from AccountApp.models import Patient, Speciality
+from AppointmentApp.models import Appointment
 def home(req,name):
     return HttpResponse(f"<h1>Welcome {name} !!!!!!!!</h1>")
 # Create your views here.
@@ -35,3 +36,40 @@ def detailSpeciality(req, id):
 
     return render(req, "accounts/detail_speciality.html",
                       {'spec': Speciality, 'doctors': liste_doctors})
+
+
+class ListPatientView(ListView):
+    model = Patient
+    template_name = "accounts/liste_patient.html"
+    context_object_name = "patients"
+
+
+
+class MesRdvs(ListView):
+    #model = Appointment
+    template_name = "accounts/RendezVousByPatient.html"
+    context_object_name = "listerendezvous"
+    def get_queryset(self):
+        self.patient=get_object_or_404(Patient,pk=self.kwargs['user_id'])
+        return (Appointment.objects.filter(patient=self.patient).select_related('doctor'))
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['patient'] = self.patient
+        return context
+
+class UpdaterdvView(UpdateView):
+    model = Appointment
+    template_name = "accounts/rdv_patient_form.html"
+    #fields = ['reason', 'appointment_date', 'status', 'duration_minutes']
+    form_class = AppointmentForm
+
+    def get_success_url(self):
+        return reverse('listRendezvousByPatient', args=[self.object.patient_id])
+
+class DeleteAppointment(DeleteView):
+    model = Appointment
+    template_name = "accounts/confirm_rdv.html"
+    success_url = reverse_lazy('listRendezvousByPatient')
+    def get_success_url(self):
+        return reverse('listRendezvousByPatient', args=[self.object.patient_id])
